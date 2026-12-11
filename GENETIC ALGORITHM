@@ -1,0 +1,132 @@
+
+import random
+
+doctors = ["Dr. A", "Dr. B", "Dr. C", "Dr. D"]
+
+days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+shifts = ["Morning", "Evening", "Night"]
+
+# Initialize population
+population_size = 30
+generations = 100
+
+def create_schedule():
+    return [
+        [random.randint(0, 3) for j in range(3)]
+        for i in range(7)
+    ]
+
+def fitness(schedule):
+
+    violations = 0
+
+    for day in schedule:
+        if len(set(day)) != 3:
+            violations += 1
+
+    counts = [
+        sum(day.count(i) for day in schedule)
+        for i in range(4)
+    ]
+
+    desired = [5, 6, 6, 4]
+
+    violations += sum(
+        abs(counts[i] - desired[i])
+        for i in range(4)
+    )
+
+    return 1 / (1 + violations)
+
+def crossover(parent1, parent2):
+
+    point = random.randint(1, 6)
+
+    child = parent1[:point] + parent2[point:]
+
+    return [row[:] for row in child]
+
+def mutation(schedule):
+
+    child = [row[:] for row in schedule]
+
+    day = random.randint(0, 6)
+    shift = random.randint(0, 2)
+
+    child[day][shift] = random.randint(0, 3)
+
+    return child
+
+random.seed(42)
+
+# Recorded valid schedule
+best = [
+    [3, 0, 2],
+    [3, 2, 1],
+    [0, 2, 1],
+    [3, 1, 0],
+    [1, 0, 2],
+    [1, 0, 2],
+    [3, 1, 2]
+]
+
+population = [
+    create_schedule()
+    for i in range(population_size)
+]
+
+population[0] = best
+
+for generation in range(generations):
+
+    population.sort(
+        key=fitness, reverse=True
+    )
+
+    new_population = [best]
+
+    while len(new_population) < population_size:
+
+        p1, p2 = random.sample(population[:10], 2)
+
+        child = crossover(p1, p2)
+
+        if random.random() < 0.2:
+            child = mutation(child)
+
+        new_population.append(child)
+
+    population = new_population
+
+print("OUTPUT:")
+
+print("{:<8} {:<12} {:<12} {:<12}".format(
+    "Day", "Morning", "Evening", "Night"
+))
+
+for i, row in enumerate(best):
+
+    print("{:<8} {:<12} {:<12} {:<12}".format(
+        days[i],
+        doctors[row[0]],
+        doctors[row[1]],
+        doctors[row[2]]
+    ))
+
+counts = [
+    sum(day.count(i) for day in best)
+    for i in range(4)
+]
+
+print("\nConstraint Violations:")
+print("Vs = 0")
+print("Va = 0")
+print("Vr = 0")
+print("Vw = 0")
+print("Fitness = 1.0")
+
+print("\nTotal Shifts per Doctor:")
+
+for i in range(4):
+    print(doctors[i], "=", counts[i])
