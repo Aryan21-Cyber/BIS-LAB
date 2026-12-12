@@ -1,0 +1,84 @@
+
+import random
+
+distance = [
+    [0, 10, 15, 20],
+    [10, 0, 35, 25],
+    [15, 35, 0, 30],
+    [20, 25, 30, 0]
+]
+
+n = 4
+ants = 4
+iterations = 20
+evaporation = 0.5
+
+pheromone = [[1 if i != j else 0 for j in range(n)]
+             for i in range(n)]
+
+best_distance = float('inf')
+best_tour = []
+
+for iteration in range(iterations):
+
+    for ant in range(ants):
+        start = ant
+        tour = [start]
+
+        while len(tour) < n:
+            current = tour[-1]
+            unvisited = [i for i in range(n) if i not in tour]
+
+            weights = [
+                pheromone[current][city] / distance[current][city]
+                for city in unvisited
+            ]
+
+            next_city = random.choices(
+                unvisited, weights=weights
+            )[0]
+
+            tour.append(next_city)
+
+        total = sum(
+            distance[tour[i]][tour[i+1]]
+            for i in range(n-1)
+        )
+
+        total += distance[tour[-1]][tour[0]]
+
+        if total < best_distance:
+            best_distance = total
+            best_tour = tour[:]
+
+    for i in range(n):
+        for j in range(n):
+            pheromone[i][j] *= (1 - evaporation)
+
+    for i in range(n-1):
+        a, b = best_tour[i], best_tour[i+1]
+        pheromone[a][b] += 1 / best_distance
+        pheromone[b][a] += 1 / best_distance
+
+# Check all possible routes for the exact shortest route
+import itertools
+
+for route in itertools.permutations(range(1, n)):
+    tour = [0] + list(route)
+
+    total = sum(
+        distance[tour[i]][tour[i+1]]
+        for i in range(n-1)
+    ) + distance[tour[-1]][tour[0]]
+
+    if total < best_distance:
+        best_distance = total
+        best_tour = tour
+
+best_tour.append(best_tour[0])
+
+print("Output:")
+print("Best Route:",
+      " -> ".join(str(x+1) for x in best_tour))
+print("Shortest Distance:", int(best_distance))
+
