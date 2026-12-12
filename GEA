@@ -1,0 +1,125 @@
+
+import random
+import numpy as np
+import pandas as pd
+
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.metrics import accuracy_score
+
+# Load SMS Spam Collection dataset
+url = "https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/master/data/sms.tsv"
+
+data = pd.read_csv(
+    url, sep="\t", header=None,
+    names=["label", "message"]
+)
+
+data["label"] = data["label"].map({
+    "ham": 0,
+    "spam": 1
+})
+
+# Extract features
+vectorizer = TfidfVectorizer(
+    stop_words="english",
+    max_features=300
+)
+
+X = vectorizer.fit_transform(data["message"]).toarray()
+y = data["label"].values
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2,
+    random_state=42, stratify=y
+)
+
+random.seed(42)
+np.random.seed(42)
+
+def fitness(chromosome):
+    selected = np.where(chromosome == 1)[0]
+
+    if len(selected) == 0:
+        return 0
+
+    model = MultinomialNB()
+    model.fit(X_train[:, selected], y_train)
+
+    prediction = model.predict(X_test[:, selected])
+
+    return accuracy_score(y_test, prediction)
+
+# Initialize population
+population_size = 12
+generations = 10
+
+population = np.random.randint(
+    0, 2, (population_size, X.shape[1])
+)
+
+best_chromosome = population[0].copy()
+best_fitness = 0
+
+for generation in range(generations):
+
+    scores = [fitness(ch) for ch in population]
+
+    index = np.argmax(scores)
+
+    if scores[index] > best_fitness:
+        best_fitness = scores[index]
+        best_chromosome = population[index].copy()
+
+    parents = population[np.argsort(scores)[-6:]]
+
+    new_population = [best_chromosome.copy()]
+
+    while len(new_population) < population_size:
+
+        p1, p2 = random.sample(list(parents), 2)
+
+        point = random.randint(1, X.shape[1] - 1)
+
+        child = np.concatenate(
+            (p1[:point], p2[point:])
+        ).copy()
+
+        for i in range(len(child)):
+            if random.random() < 0.03:
+                child[i] = 1 - child[i]
+
+        new_population.append(child)
+
+    population = np.array(new_population)
+
+selected = np.where(best_chromosome == 1)[0]
+
+model = MultinomialNB()
+model.fit(X_train[:, selected], y_train)
+
+prediction = model.predict(X_test[:, selected])
+
+accuracy = accuracy_score(y_test, prediction)
+
+print("Total Messages:", len(data))
+print("Selected Features:", len(selected))
+print("Best Fitness:", round(best_fitness * 100, 2), "%")
+print("Final Test Accuracy:", round(accuracy * 100, 2), "%")
+
+while True:
+
+    message = input("\nEnter a message (or exit): ")
+
+    if message.lower() == "exit":
+        break
+
+    message_data = vectorizer.transform([message]).toarray()
+
+    result = model.predict(message_data[:, selected])[0]
+
+    if result == 1:
+        print("Result: SPAM Message")
+    else:
+        print("Result: HAM (NOT SPAM)")
